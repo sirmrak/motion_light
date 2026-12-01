@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.3.1 (2026-12-01)
+
+### Bug Fixes
+
+- Version
+  ([`fd5f020`](https://git.darkmode.duckdns.org/sirmrak/motion_light/commit/fd5f020753a103c48faa66c6c4fec27a1fb4839b))
+
+
 ## v1.3.0 (2026-12-01)
 
 ### Chores
