@@ -11,10 +11,17 @@ CONF_FORCE_STOP_SENSOR = "force_stop_sensor"
 CONF_FORCE_STOP_STATE = "force_stop_state"
 CONF_LOG_LEVEL = "log_level"
 
+# New Configuration keys for physical buttons
+CONF_BUTTON_SENSORS = "button_sensors"
+CONF_BUTTON_ON_STATES = "button_on_states"
+CONF_BUTTON_OFF_STATES = "button_off_states"
+
 # Defaults
 DEFAULT_NAME = "Motion Light"
 DEFAULT_FORCE_STOP_STATE = "off"
 DEFAULT_LOG_LEVEL = "INFO"
+DEFAULT_BUTTON_ON_STATES = "position_on, single, on, press"
+DEFAULT_BUTTON_OFF_STATES = "position_off, double, hold, off"
 
 # Entity suffixes
 ENTITY_MOTION_FILTER = "motion_filter"

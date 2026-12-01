@@ -12,6 +12,9 @@ from .const import (
     CONF_LUX_SENSOR,
     CONF_FORCE_STOP_SENSOR,
     CONF_FORCE_STOP_STATE,
+    CONF_BUTTON_SENSORS,
+    CONF_BUTTON_ON_STATES,
+    CONF_BUTTON_OFF_STATES,
     DEFAULT_MOTION_FILTER,
     DEFAULT_OFF_DELAY,
     DEFAULT_LUX_THRESHOLD,
@@ -19,6 +22,8 @@ from .const import (
     DEFAULT_MANUAL_IDLE_TIMEOUT,
     DEFAULT_MANUAL_OFF_COOLDOWN,
     DEFAULT_RESPECT_MANUAL,
+    DEFAULT_BUTTON_ON_STATES,
+    DEFAULT_BUTTON_OFF_STATES,
     LUX_CHECK_INTERVAL,
     STATE_IDLE,
     STATE_DETECTING,
@@ -47,6 +52,12 @@ def _get_config_value(entry, key, default=None):
     return entry.options.get(key, entry.data.get(key, default))
 
 
+def _parse_states_list(states_str: str) -> list[str]:
+    """Parse comma separated string into list of lowercase states."""
+    if not states_str: return []
+    return [s.strip().lower() for s in states_str.split(",") if s.strip()]
+
+
 class MotionLightCoordinator(DataUpdateCoordinator):
     """Motion Light coordinator."""
 
@@ -64,6 +75,11 @@ class MotionLightCoordinator(DataUpdateCoordinator):
         self.lux_sensor = _get_config_value(entry, CONF_LUX_SENSOR)
         self.force_stop_sensor = _get_config_value(entry, CONF_FORCE_STOP_SENSOR)
         self.force_stop_state = _get_config_value(entry, CONF_FORCE_STOP_STATE, "off")
+
+        # Button Config
+        self.button_sensors = _get_config_value(entry, CONF_BUTTON_SENSORS, [])
+        self._button_on_states = _parse_states_list(_get_config_value(entry, CONF_BUTTON_ON_STATES, DEFAULT_BUTTON_ON_STATES))
+        self._button_off_states = _parse_states_list(_get_config_value(entry, CONF_BUTTON_OFF_STATES, DEFAULT_BUTTON_OFF_STATES))
 
         # Settings
         self.motion_filter = DEFAULT_MOTION_FILTER
@@ -83,6 +99,7 @@ class MotionLightCoordinator(DataUpdateCoordinator):
         self._unsub_main_listeners = []
         self._unsub_extend_listeners = []
         self._unsub_target_listeners = []
+        self._unsub_button_listeners = []
         self._unsub_force_stop_listener = None
 
         # Timers
@@ -107,15 +124,13 @@ class MotionLightCoordinator(DataUpdateCoordinator):
             "switch_entities": self.switch_entities,
             "main_sensors": self.main_sensors,
             "extend_sensors": self.extend_sensors,
+            "button_sensors": self.button_sensors,
             "lux_sensor": self.lux_sensor,
             "force_stop_sensor": self.force_stop_sensor,
-            "force_stop_state": self.force_stop_state,
             "force_stop_active": self._state == STATE_FORCE_STOPPED,
             "active_main_sensors": self._get_active_sensors(self.main_sensors),
-            "active_extend_sensors": self._get_active_sensors(self.extend_sensors),
             "lux_value": self._get_current_lux(),
             "lux_cooldown_active": self._lux_cooldown_active,
-            "lux_check_active": self._lux_check_timer is not None,
         })
         return attrs
 
@@ -136,33 +151,19 @@ class MotionLightCoordinator(DataUpdateCoordinator):
 
     def set_motion_filter(self, value: float) -> None:
         self.motion_filter = int(value)
-        self.logger.info("Motion filter set to %d sec", self.motion_filter)
-
     def set_off_delay(self, value: float) -> None:
         self.off_delay = int(value)
-        self.logger.info("Off delay set to %d sec", self.off_delay)
-
     def set_lux_threshold(self, value: float) -> None:
         self.lux_threshold = int(value)
-        self.logger.info("Lux threshold set to %d", self.lux_threshold)
-
     def set_lux_cooldown(self, value: float) -> None:
         self.lux_cooldown = int(value)
-        self.logger.info("Lux cooldown set to %d sec", self.lux_cooldown)
-
     def set_manual_idle_timeout(self, value: float) -> None:
         self.manual_idle_timeout = int(value)
-        self.logger.info("Manual idle timeout set to %d sec", self.manual_idle_timeout)
-        if self.manual_idle_timeout <= 0:
-            self._cancel_timer("_manual_idle_timer")
-
+        if self.manual_idle_timeout <= 0: self._cancel_timer("_manual_idle_timer")
     def set_manual_off_cooldown(self, value: float) -> None:
         self.manual_off_cooldown = int(value)
-        self.logger.info("Manual off cooldown set to %d sec", self.manual_off_cooldown)
-
     def set_respect_manual(self, value: bool) -> None:
         self.respect_manual = value
-        self.logger.info("Respect manual set to %s", value)
 
     async def async_setup(self):
         self.logger.info("Setting up Motion Light coordinator")
@@ -170,14 +171,12 @@ class MotionLightCoordinator(DataUpdateCoordinator):
         if self.force_stop_sensor:
             state_obj = self.hass.states.get(self.force_stop_sensor)
             if state_obj and state_obj.state == self.force_stop_state:
-                self.logger.info("Force stop sensor is already in stop state at startup")
                 await self._update_state(STATE_FORCE_STOPPED)
                 await self._start_listening()
                 return
 
         any_on = any(self.hass.states.get(s) and self.hass.states.get(s).state == "on" for s in self.switch_entities)
         if any_on:
-            self.logger.info("Some switches are ON at startup, entering manual_on")
             await self._enter_manual_on()
         else:
             await self._update_state(STATE_IDLE)
@@ -185,7 +184,6 @@ class MotionLightCoordinator(DataUpdateCoordinator):
         await self._start_listening()
 
     async def async_shutdown(self):
-        self.logger.info("Shutting down Motion Light coordinator")
         await self._stop_listening()
         self._cancel_all_timers()
 
@@ -203,13 +201,16 @@ class MotionLightCoordinator(DataUpdateCoordinator):
             self._unsub_extend_listeners.append(async_track_state_change_event(self.hass, [sensor], self._extend_sensor_state_changed))
         for switch in self.switch_entities:
             self._unsub_target_listeners.append(async_track_state_change_event(self.hass, [switch], self._target_state_changed))
+        for btn in self.button_sensors:
+            self._unsub_button_listeners.append(async_track_state_change_event(self.hass, [btn], self._button_sensor_state_changed))
+            
         if self.force_stop_sensor:
             self._unsub_force_stop_listener = async_track_state_change_event(self.hass, [self.force_stop_sensor], self._force_stop_state_changed)
 
     async def _stop_listening(self):
-        for unsub in self._unsub_main_listeners + self._unsub_extend_listeners + self._unsub_target_listeners:
+        for unsub in self._unsub_main_listeners + self._unsub_extend_listeners + self._unsub_target_listeners + self._unsub_button_listeners:
             unsub()
-        self._unsub_main_listeners = self._unsub_extend_listeners = self._unsub_target_listeners = []
+        self._unsub_main_listeners = self._unsub_extend_listeners = self._unsub_target_listeners = self._unsub_button_listeners = []
         if self._unsub_force_stop_listener:
             self._unsub_force_stop_listener()
             self._unsub_force_stop_listener = None
@@ -233,6 +234,34 @@ class MotionLightCoordinator(DataUpdateCoordinator):
         new_s = new_state.state
         if new_s == "on" and old_s != "on":
             self.hass.async_create_task(self._handle_sensor_on(event.data["entity_id"], is_main=False))
+
+    @callback
+    def _button_sensor_state_changed(self, event):
+        """Action handler for dedicated button sensors (e.g. Zigbee action sensors)."""
+        if not self.respect_manual or self._state == STATE_FORCE_STOPPED:
+            return
+            
+        new_state = event.data.get("new_state")
+        if not new_state or not new_state.state or new_state.state in ("unknown", "unavailable", ""):
+            return
+            
+        val = str(new_state.state).lower()
+        entity_id = event.data["entity_id"]
+        
+        if val in self._button_on_states:
+            self.logger.info("Button ON action detected from %s (%s)", entity_id, val)
+            if self._state in (STATE_IDLE, STATE_DETECTING, STATE_MANUAL_OFF_COOLDOWN):
+                self._cancel_timer("_motion_detect_timer")
+                self._stop_lux_check_timer()
+                self.hass.async_create_task(self._enter_manual_on())
+                
+        elif val in self._button_off_states:
+            self.logger.info("Button OFF action detected from %s (%s)", entity_id, val)
+            if self._state in (STATE_ON, STATE_DELAYING, STATE_ACTIVE, STATE_MANUAL_ON):
+                self._cancel_timer("_off_delay_timer")
+                self._cancel_timer("_manual_idle_timer")
+                self._stop_lux_check_timer()
+                self.hass.async_create_task(self._enter_manual_off_cooldown())
 
     async def _handle_sensor_on(self, triggered_by: str, is_main: bool):
         """Universal handler for sensor ON events (main or extend)."""
@@ -275,9 +304,8 @@ class MotionLightCoordinator(DataUpdateCoordinator):
             self._start_timer("_off_delay_timer", self.off_delay, self._turn_off_after_delay)
             return
 
-        # IDLE state
         if not is_main:
-            return  # Extend sensors cannot turn on light from idle
+            return
 
         await self._update_state(STATE_DETECTING, triggered_by=triggered_by)
         if self.motion_filter > 0:
@@ -312,7 +340,7 @@ class MotionLightCoordinator(DataUpdateCoordinator):
             return
 
         entity_id = event.data["entity_id"]
-        self.logger.info("Manual change detected on %s: %s → %s", entity_id, old_state.state, new_state.state)
+        self.logger.info("Manual relay change detected on %s: %s → %s", entity_id, old_state.state, new_state.state)
 
         if new_state.state == "off" and old_state.state == "on":
             if self._state in (STATE_ON, STATE_DELAYING, STATE_ACTIVE, STATE_MANUAL_ON):
@@ -344,23 +372,15 @@ class MotionLightCoordinator(DataUpdateCoordinator):
     async def _exit_force_stop(self):
         await self._update_state(STATE_IDLE)
 
-    # --- Универсальные методы для сенсоров ---
     def _is_any_sensor_from_list_active(self, sensors: list) -> bool:
         return any(self.hass.states.get(s) and self.hass.states.get(s).state == "on" for s in sensors)
 
     def _get_active_sensors(self, sensors: list) -> list:
         return [s for s in sensors if self.hass.states.get(s) and self.hass.states.get(s).state == "on"]
 
-    def _is_any_main_sensor_active(self) -> bool:
-        return self._is_any_sensor_from_list_active(self.main_sensors)
-
-    def _is_any_extend_sensor_active(self) -> bool:
-        return self._is_any_sensor_from_list_active(self.extend_sensors)
-
     def _is_any_sensor_active(self) -> bool:
-        return self._is_any_main_sensor_active() or self._is_any_extend_sensor_active()
+        return self._is_any_sensor_from_list_active(self.main_sensors) or self._is_any_sensor_from_list_active(self.extend_sensors)
 
-    # --- Lux и таймеры ---
     def _get_current_lux(self) -> float | None:
         if not self.lux_sensor: return None
         state = self.hass.states.get(self.lux_sensor)
@@ -386,14 +406,6 @@ class MotionLightCoordinator(DataUpdateCoordinator):
     def _start_lux_cooldown(self):
         self._lux_cooldown_active = True
         if self.lux_cooldown > 0:
-            self._cancel_timer("_lux_cooldown_timer")
-            self._lux_cooldown_timer = async_call_later(self.hass, self.lux_cooldown, self._lux_cooldown_expired)
-            self.async_set_updated_data({"state": self._state, "attributes": self.attributes})
-    
-    def _start_lux_cooldown(self):
-        """Start lux cooldown after turning off lights."""
-        self._lux_cooldown_active = True
-        if self.lux_cooldown > 0:
             if self._lux_cooldown_timer:
                 self._lux_cooldown_timer()
             self._lux_cooldown_timer = async_call_later(
@@ -406,6 +418,7 @@ class MotionLightCoordinator(DataUpdateCoordinator):
                 "state": self._state,
                 "attributes": self.attributes,
             })
+            
     def _cancel_lux_cooldown(self):
         if self._lux_cooldown_active:
             self._lux_cooldown_active = False
@@ -458,7 +471,14 @@ class MotionLightCoordinator(DataUpdateCoordinator):
         if self._state == STATE_OFF:
             self.hass.async_create_task(self._update_state(STATE_IDLE))
 
-    # --- Управление переключателями ---
+    async def _transition_to_idle_and_check(self):
+        """Transition to idle and immediately check if any sensors are already active (Zero cooldown fix)."""
+        await self._update_state(STATE_IDLE)
+        active_mains = self._get_active_sensors(self.main_sensors)
+        if active_mains:
+            self.logger.info("Main sensor %s is already active after cooldown, triggering motion", active_mains[0])
+            await self._handle_sensor_on(active_mains[0], is_main=True)
+
     async def _turn_on_switches(self) -> None:
         ctx = Context(id=f"motion_light_{self.entry.entry_id}_{dt_util.utcnow().timestamp()}")
         await self.hass.services.async_call("homeassistant", "turn_on", {"entity_id": self.switch_entities}, context=ctx)
@@ -467,8 +487,8 @@ class MotionLightCoordinator(DataUpdateCoordinator):
         ctx = Context(id=f"motion_light_{self.entry.entry_id}_{dt_util.utcnow().timestamp()}")
         await self.hass.services.async_call("homeassistant", "turn_off", {"entity_id": self.switch_entities}, context=ctx)
 
-    # --- Ручное управление ---
     async def _enter_manual_on(self):
+        await self._turn_on_switches()
         self._cancel_lux_cooldown()
         await self._update_state(STATE_MANUAL_ON)
         if self.manual_idle_timeout > 0:
@@ -490,16 +510,17 @@ class MotionLightCoordinator(DataUpdateCoordinator):
         async_call_later(self.hass, 1, self._transition_to_idle)
 
     async def _enter_manual_off_cooldown(self):
+        await self._turn_off_switches()
         self._start_lux_cooldown()
         await self._update_state(STATE_MANUAL_OFF_COOLDOWN)
         if self.manual_off_cooldown > 0:
             self._start_timer("_manual_off_cooldown_timer", self.manual_off_cooldown, self._manual_off_cooldown_expired)
         else:
-            await self._update_state(STATE_IDLE)
+            await self._transition_to_idle_and_check()
 
     @callback
     def _manual_off_cooldown_expired(self, _=None):
-        self.hass.async_create_task(self._update_state(STATE_IDLE))
+        self.hass.async_create_task(self._transition_to_idle_and_check())
 
     @callback
     def _lux_cooldown_expired(self, _=None):
@@ -507,7 +528,6 @@ class MotionLightCoordinator(DataUpdateCoordinator):
         self._cancel_timer("_lux_cooldown_timer")
         self.async_set_updated_data({"state": self._state, "attributes": self.attributes})
 
-    # --- Универсальные методы управления таймерами ---
     def _cancel_timer(self, timer_attr: str):
         timer = getattr(self, timer_attr, None)
         if timer:

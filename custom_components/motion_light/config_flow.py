@@ -20,9 +20,14 @@ from .const import (
     CONF_FORCE_STOP_SENSOR,
     CONF_FORCE_STOP_STATE,
     CONF_LOG_LEVEL,
+    CONF_BUTTON_SENSORS,
+    CONF_BUTTON_ON_STATES,
+    CONF_BUTTON_OFF_STATES,
     DEFAULT_NAME,
     DEFAULT_FORCE_STOP_STATE,
     DEFAULT_LOG_LEVEL,
+    DEFAULT_BUTTON_ON_STATES,
+    DEFAULT_BUTTON_OFF_STATES,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -54,23 +59,23 @@ class MotionLightConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         data_schema = vol.Schema({
             vol.Required("name", default=DEFAULT_NAME): str,
-            
-            # Главный триггер (Телевизор, медиаплеер и т.д.)
             vol.Required(CONF_MAIN_SENSORS): selector.EntitySelector(
                 selector.EntitySelectorConfig(
                     domain=["binary_sensor", "switch", "input_boolean", "media_player", "remote"], 
                     multiple=True
                 )
             ),
-            
-            # Датчики только для продления (Движение)
             vol.Optional(CONF_EXTEND_SENSORS): selector.EntitySelector(
                 selector.EntitySelectorConfig(domain="binary_sensor", multiple=True)
             ),
-            
             vol.Required(CONF_SWITCH_ENTITIES): selector.EntitySelector(
                 selector.EntitySelectorConfig(domain=["switch", "light"], multiple=True)
             ),
+            vol.Optional(CONF_BUTTON_SENSORS): selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="sensor", multiple=True)
+            ),
+            vol.Optional(CONF_BUTTON_ON_STATES, default=DEFAULT_BUTTON_ON_STATES): str,
+            vol.Optional(CONF_BUTTON_OFF_STATES, default=DEFAULT_BUTTON_OFF_STATES): str,
             vol.Optional(CONF_LUX_SENSOR): selector.EntitySelector(
                 selector.EntitySelectorConfig(
                     domain="sensor",
@@ -86,12 +91,7 @@ class MotionLightConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             vol.Required(CONF_FORCE_STOP_STATE, default=DEFAULT_FORCE_STOP_STATE): str,
             vol.Required(CONF_LOG_LEVEL, default=DEFAULT_LOG_LEVEL): selector.SelectSelector(
                 selector.SelectSelectorConfig(
-                    options=[
-                        "DEBUG",
-                        "INFO",
-                        "WARNING",
-                        "ERROR",
-                    ],
+                    options=["DEBUG", "INFO", "WARNING", "ERROR"],
                     mode=selector.SelectSelectorMode.DROPDOWN,
                 )
             ),
@@ -118,7 +118,6 @@ class MotionLightOptionsFlow(config_entries.OptionsFlow):
         if user_input is not None:
             return self.async_create_entry(title="", data=user_input)
 
-        # HA сам подставляет self.config_entry
         current_data = {**self.config_entry.data, **self.config_entry.options}
 
         return self.async_show_form(
@@ -145,6 +144,20 @@ class MotionLightOptionsFlow(config_entries.OptionsFlow):
                 ): selector.EntitySelector(
                     selector.EntitySelectorConfig(domain=["switch", "light"], multiple=True)
                 ),
+                vol.Optional(
+                    CONF_BUTTON_SENSORS,
+                    description={"suggested_value": current_data.get(CONF_BUTTON_SENSORS)},
+                ): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain="sensor", multiple=True)
+                ),
+                vol.Optional(
+                    CONF_BUTTON_ON_STATES,
+                    default=current_data.get(CONF_BUTTON_ON_STATES, DEFAULT_BUTTON_ON_STATES),
+                ): str,
+                vol.Optional(
+                    CONF_BUTTON_OFF_STATES,
+                    default=current_data.get(CONF_BUTTON_OFF_STATES, DEFAULT_BUTTON_OFF_STATES),
+                ): str,
                 vol.Optional(
                     CONF_LUX_SENSOR,
                     description={"suggested_value": current_data.get(CONF_LUX_SENSOR)},
