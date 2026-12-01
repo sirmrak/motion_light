@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.2.0-beta.6 (2026-12-01)
+
+### Bug Fixes
+
+- Dev update
+  ([`c5f405a`](https://git.darkmode.duckdns.org/sirmrak/motion_light/commit/c5f405ac6c08ba260e02caa7dc2816684cbada5a))
+
+
 ## v1.2.0-beta.5 (2026-12-01)
 
 ### Features
