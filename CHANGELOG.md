@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.2.0-beta.5 (2026-12-01)
+
+### Features
+
+- Добавлена обработка датчика кнопки
+  ([`c94eab5`](https://git.darkmode.duckdns.org/sirmrak/motion_light/commit/c94eab54ea4c5aea27e1e1e1c550e61713b86c09))
+
+
 ## v1.2.0-beta.4 (2026-07-22)
 
 ### Bug Fixes
