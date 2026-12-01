@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.3.0 (2026-12-01)
+
+### Chores
+
+- Clean changelog markers
+  ([`121008a`](https://git.darkmode.duckdns.org/sirmrak/motion_light/commit/121008aa91b7e20403d27e76dc24e5bc64c627d5))
+
+
 <<<<<<< HEAD
 ## v1.2.0-beta.6 (2026-12-01)
 
