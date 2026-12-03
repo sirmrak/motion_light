@@ -2,13 +2,27 @@
 
 <!-- version list -->
 
+## v1.3.1 (2026-12-01)
+
+### Bug Fixes
+
+- Version
+  ([`fd5f020`](https://git.darkmode.duckdns.org/sirmrak/motion_light/commit/fd5f020753a103c48faa66c6c4fec27a1fb4839b))
+
+
+## v1.3.0 (2026-12-01)
+
+### Chores
+
+- Clean changelog markers
+  ([`121008a`](https://git.darkmode.duckdns.org/sirmrak/motion_light/commit/121008aa91b7e20403d27e76dc24e5bc64c627d5))
+
 ## v1.2.0-beta.6 (2026-12-01)
 
 ### Bug Fixes
 
 - Dev update
   ([`c5f405a`](https://git.darkmode.duckdns.org/sirmrak/motion_light/commit/c5f405ac6c08ba260e02caa7dc2816684cbada5a))
-
 
 ## v1.2.0-beta.5 (2026-12-01)
 
@@ -24,7 +38,6 @@
 
 - Correct prerelease detection in GitHub workflow
   ([`5e52428`](https://git.darkmode.duckdns.org/sirmrak/motion_light/commit/5e5242888af5d66e20e95156ac846d7f650a23e3))
-
 
 ## v1.2.0-beta.3 (2026-07-22)
 
