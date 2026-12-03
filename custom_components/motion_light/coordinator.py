@@ -261,6 +261,7 @@ class MotionLightCoordinator(DataUpdateCoordinator):
                 self._cancel_timer("_off_delay_timer")
                 self._cancel_timer("_manual_idle_timer")
                 self._stop_lux_check_timer()
+                self.hass.async_create_task(self._turn_off_switches())
                 self.hass.async_create_task(self._enter_manual_off_cooldown())
 
     async def _handle_sensor_on(self, triggered_by: str, is_main: bool):
@@ -488,7 +489,7 @@ class MotionLightCoordinator(DataUpdateCoordinator):
         await self.hass.services.async_call("homeassistant", "turn_off", {"entity_id": self.switch_entities}, context=ctx)
 
     async def _enter_manual_on(self):
-        await self._turn_on_switches()
+        # ИСПРАВЛЕНИЕ: Не включаем принудительно все реле, а просто переводим интеграцию в ручной режим
         self._cancel_lux_cooldown()
         await self._update_state(STATE_MANUAL_ON)
         if self.manual_idle_timeout > 0:
@@ -510,7 +511,6 @@ class MotionLightCoordinator(DataUpdateCoordinator):
         async_call_later(self.hass, 1, self._transition_to_idle)
 
     async def _enter_manual_off_cooldown(self):
-        await self._turn_off_switches()
         self._start_lux_cooldown()
         await self._update_state(STATE_MANUAL_OFF_COOLDOWN)
         if self.manual_off_cooldown > 0:
