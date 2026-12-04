@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.3.2-beta.1 (2026-12-03)
+
+### Bug Fixes
+
+- Restore original manual behavior and fix TV trigger race condition
+  ([`96faabb`](https://git.darkmode.duckdns.org/sirmrak/motion_light/commit/96faabb0f6cef2b3d5cac97efae2eaaf1394c0d4))
+
+
 ## v1.3.1 (2026-12-01)
 
 ### Bug Fixes
