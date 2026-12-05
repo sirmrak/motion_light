@@ -1,4 +1,4 @@
-"""Coordinator for Motion Light."""
+"""Coordinator for Motion Light. fix"""
 import logging
 from homeassistant.core import HomeAssistant, callback, Context
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
