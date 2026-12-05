@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.3.3-beta.3 (2026-12-05)
+
+### Bug Fixes
+
+- Prevent unwanted switch toggling on manual events
+  ([`7182e14`](https://git.darkmode.duckdns.org/sirmrak/motion_light/commit/7182e14545f3104245ee0f84d45c5c632d808407))
+
+
 ## v1.3.3-beta.2 (2026-12-05)
 
 ### Bug Fixes
