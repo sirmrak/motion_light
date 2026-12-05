@@ -503,7 +503,6 @@ class MotionLightCoordinator(DataUpdateCoordinator):
         async_call_later(self.hass, 1, self._transition_to_idle)
 
     async def _enter_manual_off_cooldown(self):
-        await self._turn_off_switches()
         self._start_lux_cooldown()
         await self._update_state(STATE_MANUAL_OFF_COOLDOWN)
         if self.manual_off_cooldown > 0:
