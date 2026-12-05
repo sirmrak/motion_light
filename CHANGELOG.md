@@ -2,6 +2,30 @@
 
 <!-- version list -->
 
+## v1.3.3-beta.3 (2026-12-05)
+
+### Bug Fixes
+
+- Prevent unwanted switch toggling on manual events
+  ([`7182e14`](https://git.darkmode.duckdns.org/sirmrak/motion_light/commit/7182e14545f3104245ee0f84d45c5c632d808407))
+
+
+## v1.3.3-beta.2 (2026-12-05)
+
+### Bug Fixes
+
+- _turn_off_switches()
+  ([`e0aad63`](https://git.darkmode.duckdns.org/sirmrak/motion_light/commit/e0aad63f5a3dee68f73752d560ff89ac289d0055))
+
+
+## v1.3.3-beta.1 (2026-12-05)
+
+### Bug Fixes
+
+- Unexpected light turning back on after manual off & cleanup transitions
+  ([`050fd04`](https://git.darkmode.duckdns.org/sirmrak/motion_light/commit/050fd04830535b5ec36dee5edfca9d31922f43f3))
+
+
 ## v1.3.2 (2026-12-04)
 
 

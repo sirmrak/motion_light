@@ -253,7 +253,7 @@ class MotionLightCoordinator(DataUpdateCoordinator):
             if self._state in (STATE_IDLE, STATE_DETECTING, STATE_MANUAL_OFF_COOLDOWN):
                 self._cancel_timer("_motion_detect_timer")
                 self._stop_lux_check_timer()
-                self.hass.async_create_task(self._enter_manual_on())
+                self.hass.async_create_task(self._enter_manual_on_without_switches())
                 
         elif val in self._button_off_states:
             self.logger.info("Button OFF action detected from %s (%s)", entity_id, val)
@@ -261,7 +261,6 @@ class MotionLightCoordinator(DataUpdateCoordinator):
                 self._cancel_timer("_off_delay_timer")
                 self._cancel_timer("_manual_idle_timer")
                 self._stop_lux_check_timer()
-                self.hass.async_create_task(self._turn_off_switches())
                 self.hass.async_create_task(self._enter_manual_off_cooldown())
 
     async def _handle_sensor_on(self, triggered_by: str, is_main: bool):
@@ -353,7 +352,7 @@ class MotionLightCoordinator(DataUpdateCoordinator):
             if self._state in (STATE_IDLE, STATE_DETECTING, STATE_MANUAL_OFF_COOLDOWN):
                 self._cancel_timer("_motion_detect_timer")
                 self._stop_lux_check_timer()
-                self.hass.async_create_task(self._enter_manual_on())
+                self.hass.async_create_task(self._enter_manual_on_without_switches())
 
     @callback
     def _force_stop_state_changed(self, event):
@@ -469,16 +468,9 @@ class MotionLightCoordinator(DataUpdateCoordinator):
 
     @callback
     def _transition_to_idle(self, _=None):
-        if self._state == STATE_OFF:
+        """Transition safely back to idle state without aggressive auto-resurrection."""
+        if self._state in (STATE_OFF, STATE_MANUAL_OFF_COOLDOWN):
             self.hass.async_create_task(self._update_state(STATE_IDLE))
-
-    async def _transition_to_idle_and_check(self):
-        """Transition to idle and immediately check if any sensors are already active (Zero cooldown fix)."""
-        await self._update_state(STATE_IDLE)
-        active_mains = self._get_active_sensors(self.main_sensors)
-        if active_mains:
-            self.logger.info("Main sensor %s is already active after cooldown, triggering motion", active_mains[0])
-            await self._handle_sensor_on(active_mains[0], is_main=True)
 
     async def _turn_on_switches(self) -> None:
         ctx = Context(id=f"motion_light_{self.entry.entry_id}_{dt_util.utcnow().timestamp()}")
@@ -489,7 +481,15 @@ class MotionLightCoordinator(DataUpdateCoordinator):
         await self.hass.services.async_call("homeassistant", "turn_off", {"entity_id": self.switch_entities}, context=ctx)
 
     async def _enter_manual_on(self):
-        # ИСПРАВЛЕНИЕ: Не включаем принудительно все реле, а просто переводим интеграцию в ручной режим
+        """Used by automation (TV/motion) when IT turns on switches."""
+        await self._turn_on_switches()
+        self._cancel_lux_cooldown()
+        await self._update_state(STATE_MANUAL_ON)
+        if self.manual_idle_timeout > 0:
+            self._reset_manual_idle_timer()
+
+    async def _enter_manual_on_without_switches(self):
+        """Used when user manually turns on light (via physical button or HA UI) - NO switch command sent."""
         self._cancel_lux_cooldown()
         await self._update_state(STATE_MANUAL_ON)
         if self.manual_idle_timeout > 0:
@@ -511,16 +511,13 @@ class MotionLightCoordinator(DataUpdateCoordinator):
         async_call_later(self.hass, 1, self._transition_to_idle)
 
     async def _enter_manual_off_cooldown(self):
+        """Used when user manually turns off light - NO switch command sent."""
         self._start_lux_cooldown()
         await self._update_state(STATE_MANUAL_OFF_COOLDOWN)
         if self.manual_off_cooldown > 0:
-            self._start_timer("_manual_off_cooldown_timer", self.manual_off_cooldown, self._manual_off_cooldown_expired)
+            self._start_timer("_manual_off_cooldown_timer", self.manual_off_cooldown, self._transition_to_idle)
         else:
-            await self._transition_to_idle_and_check()
-
-    @callback
-    def _manual_off_cooldown_expired(self, _=None):
-        self.hass.async_create_task(self._transition_to_idle_and_check())
+            self._transition_to_idle()
 
     @callback
     def _lux_cooldown_expired(self, _=None):
