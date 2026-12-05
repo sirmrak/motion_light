@@ -1,4 +1,4 @@
-"""Coordinator for Motion Light. fix"""
+"""Coordinator for Motion Light."""
 import logging
 from homeassistant.core import HomeAssistant, callback, Context
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
@@ -253,7 +253,7 @@ class MotionLightCoordinator(DataUpdateCoordinator):
             if self._state in (STATE_IDLE, STATE_DETECTING, STATE_MANUAL_OFF_COOLDOWN):
                 self._cancel_timer("_motion_detect_timer")
                 self._stop_lux_check_timer()
-                self.hass.async_create_task(self._enter_manual_on())
+                self.hass.async_create_task(self._enter_manual_on_without_switches())
                 
         elif val in self._button_off_states:
             self.logger.info("Button OFF action detected from %s (%s)", entity_id, val)
@@ -352,7 +352,7 @@ class MotionLightCoordinator(DataUpdateCoordinator):
             if self._state in (STATE_IDLE, STATE_DETECTING, STATE_MANUAL_OFF_COOLDOWN):
                 self._cancel_timer("_motion_detect_timer")
                 self._stop_lux_check_timer()
-                self.hass.async_create_task(self._enter_manual_on())
+                self.hass.async_create_task(self._enter_manual_on_without_switches())
 
     @callback
     def _force_stop_state_changed(self, event):
@@ -481,7 +481,15 @@ class MotionLightCoordinator(DataUpdateCoordinator):
         await self.hass.services.async_call("homeassistant", "turn_off", {"entity_id": self.switch_entities}, context=ctx)
 
     async def _enter_manual_on(self):
+        """Used by automation (TV/motion) when IT turns on switches."""
         await self._turn_on_switches()
+        self._cancel_lux_cooldown()
+        await self._update_state(STATE_MANUAL_ON)
+        if self.manual_idle_timeout > 0:
+            self._reset_manual_idle_timer()
+
+    async def _enter_manual_on_without_switches(self):
+        """Used when user manually turns on light (via physical button or HA UI) - NO switch command sent."""
         self._cancel_lux_cooldown()
         await self._update_state(STATE_MANUAL_ON)
         if self.manual_idle_timeout > 0:
@@ -503,6 +511,7 @@ class MotionLightCoordinator(DataUpdateCoordinator):
         async_call_later(self.hass, 1, self._transition_to_idle)
 
     async def _enter_manual_off_cooldown(self):
+        """Used when user manually turns off light - NO switch command sent."""
         self._start_lux_cooldown()
         await self._update_state(STATE_MANUAL_OFF_COOLDOWN)
         if self.manual_off_cooldown > 0:
