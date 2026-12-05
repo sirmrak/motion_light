@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.3.3-beta.1 (2026-12-05)
+
+### Bug Fixes
+
+- Unexpected light turning back on after manual off & cleanup transitions
+  ([`050fd04`](https://git.darkmode.duckdns.org/sirmrak/motion_light/commit/050fd04830535b5ec36dee5edfca9d31922f43f3))
+
+
 ## v1.3.2 (2026-12-04)
 
 
