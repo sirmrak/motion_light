@@ -250,8 +250,9 @@ class MotionLightCoordinator(DataUpdateCoordinator):
         
         if val in self._button_on_states:
             self.logger.info("Button ON action detected from %s (%s)", entity_id, val)
-            if self._state in (STATE_IDLE, STATE_DETECTING, STATE_MANUAL_OFF_COOLDOWN):
+            if self._state in (STATE_IDLE, STATE_DETECTING, STATE_MANUAL_OFF_COOLDOWN, STATE_ON, STATE_DELAYING, STATE_ACTIVE):
                 self._cancel_timer("_motion_detect_timer")
+                self._cancel_timer("_off_delay_timer")
                 self._stop_lux_check_timer()
                 self.hass.async_create_task(self._enter_manual_on_without_switches())
                 
@@ -349,8 +350,9 @@ class MotionLightCoordinator(DataUpdateCoordinator):
                 self._stop_lux_check_timer()
                 self.hass.async_create_task(self._enter_manual_off_cooldown())
         elif new_state.state == "on" and old_state.state == "off":
-            if self._state in (STATE_IDLE, STATE_DETECTING, STATE_MANUAL_OFF_COOLDOWN):
+            if self._state in (STATE_IDLE, STATE_DETECTING, STATE_MANUAL_OFF_COOLDOWN, STATE_ON, STATE_DELAYING, STATE_ACTIVE):
                 self._cancel_timer("_motion_detect_timer")
+                self._cancel_timer("_off_delay_timer")
                 self._stop_lux_check_timer()
                 self.hass.async_create_task(self._enter_manual_on_without_switches())
 

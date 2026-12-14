@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.3.4-beta.1 (2026-12-14)
+
+### Bug Fixes
+
+- Manual mode
+  ([`f818ab0`](https://git.darkmode.duckdns.org/sirmrak/motion_light/commit/f818ab0a6b189dc20a8c3e0709dd57f48f3344f7))
+
+
 ## v1.3.3 (2026-12-05)
 
 
